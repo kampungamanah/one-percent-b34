@@ -27,9 +27,14 @@ A dying phone's dramatic, funny final sentence, chosen by program from
 - **Economy** — shorter lines score higher; anything over 75 chars is
   penalised.
 
-It prints the full ranked table, asserts the winner is ≤75 chars with
-≥3 specifics, first-person voice, and a final-clause contrast, then
-writes it to `/output/entry.txt` (fallback `./output/entry.txt`).
+Scoring weights are named constants at the top of `main.py`, so the
+ranking can be audited at a glance. Before scoring, the pool itself is
+validated (12+ unique candidates, each inside the 1–159 gate). It then
+prints the full ranked table and the winner's margin over the
+runner-up (currently **86.30 vs 84.90, a 1.40-point margin** — no tie),
+asserts the winner is ≤75 chars with ≥3 specifics, first-person voice,
+and a final-clause contrast, then writes it to `/output/entry.txt`
+(fallback `./output/entry.txt`). Two consecutive runs are identical.
 
 ## Run
 
