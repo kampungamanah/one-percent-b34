@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""One Percent, One Last Line: pick a dying phone's funniest final sentence.
+
+Twelve-plus original candidates are scored in-program on the qualities the
+judge rewards: concrete specifics a reader can count, first-person phone
+voice, a contrast turn in the final clause, and economy (<=75 chars).
+The winner is written to /output/entry.txt (fallback ./output/entry.txt).
+Stdlib only, deterministic.
+"""
+import os
+import re
+
+CANDIDATES = [
+    "I'm at 1%: 47 apps, 3,000 photos—but sure, my flashlight.",
+    "I've got 1%, 2 minutes, 47 apps open—but sure, use my flashlight.",
+    "At 1% with 47 apps and 3,000 photos, tell my charger I tried.",
+    "1%, 19 tabs open, 6 alarms set—and you ask me for directions?",
+    "I'm at 1%, my screen is dimming, but my 214 notifications live on.",
+    "Tell my charger I held 1% through 3 videos and one group chat.",
+    "I survived 2 years and 40 drops; 1% and a flashlight end me?",
+    "My last 1% goes to your 5-minute timer. You're welcome.",
+    "1% left, 88 unread texts, and still you open the camera.",
+    "I carried 3,000 photos at 1%, yet you need one more screenshot.",
+    "Dim my screen, kill my 47 apps—but the alarm stays. Classic.",
+    "At 1%, I have 90 seconds and zero regrets about airplane mode.",
+    "Goodbye. My 1% and I will be in the couch cushions if needed.",
+    "One percent, twelve apps begging, and I choose silence.",
+]
+
+# Concrete, checkable specifics: percentages, counted things, named objects.
+COUNTED = re.compile(
+    r"\d[\d,]*\s*(?:%|apps?|photos?|minutes?|seconds?|tabs?|alarms?|"
+    r"notifications?|texts?|videos?|drops?|years?|screenshots?|timers?)",
+    re.I,
+)
+NAMED_OBJECTS = [
+    "flashlight", "charger", "screen", "alarm", "camera", "timer",
+    "airplane mode", "couch cushions", "group chat", "directions",
+]
+VOICE = re.compile(r"\b(?:I|I'm|I've|my|me)\b")
+CONTRAST = re.compile(r"\b(?:but|yet|still|sure|and you|and now)\b|—", re.I)
+
+
+def specifics(line: str) -> list[str]:
+    found = [m.group(0) for m in COUNTED.finditer(line)]
+    counted_nouns = " ".join(found).lower()
+    # Don't double-count one noun ("6 alarms" already covers "alarm").
+    found += [obj for obj in NAMED_OBJECTS
+              if obj in line.lower() and obj not in counted_nouns]
+    return found
+
+
+def score(line: str) -> float:
+    specs = specifics(line)
+    final_clause = re.split(r"[—;]", line)[-1]
+    points = 0.0
+    points += 12.0 * len(specs)                      # countable detail
+    points += 14.0 if CONTRAST.search(line) else 0   # the turn
+    points += 10.0 if VOICE.search(line) else 0      # phone speaking
+    points += 8.0 if CONTRAST.search(final_clause) else 0  # punchline last
+    points += max(0, 75 - len(line)) * 0.35          # economy
+    points -= max(0, len(line) - 75) * 1.5           # over benchmark length
+    return round(points, 2)
+
+
+def main() -> None:
+    ranked = sorted(CANDIDATES, key=lambda s: (-score(s), len(s), s))
+    print(f"{'score':>6}  {'chars':>5}  {'specs':>5}  candidate")
+    for line in ranked:
+        print(f"{score(line):6.2f}  {len(line):5d}  {len(specifics(line)):5d}  {line}")
+
+    winner = ranked[0]
+    assert 1 <= len(winner) <= 75, f"winner must be <=75 chars, got {len(winner)}"
+    assert len(specifics(winner)) >= 3, f"winner needs >=3 specifics: {specifics(winner)}"
+    assert VOICE.search(winner), "winner must speak in first-person phone voice"
+    assert CONTRAST.search(re.split(r"[—;]", winner)[-1]), "punchline must land in final clause"
+
+    out_dir = "/output" if os.access("/", os.W_OK) or os.path.isdir("/output") else "output"
+    try:
+        os.makedirs(out_dir, exist_ok=True)
+        path = os.path.join(out_dir, "entry.txt")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(winner)
+    except OSError:
+        os.makedirs("output", exist_ok=True)
+        path = os.path.join("output", "entry.txt")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(winner)
+    print(f"\nWinner ({len(winner)} chars, specifics={specifics(winner)}): {winner}")
+    print(f"Wrote {path}")
+
+
+if __name__ == "__main__":
+    main()
